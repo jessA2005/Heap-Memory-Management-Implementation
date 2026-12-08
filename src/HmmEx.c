@@ -41,11 +41,13 @@ void *hmmReAlloc(void *ptr, size_t reqSize)
     }
 
     block_header_t *block = (block_header_t *)ptr - 1;
-    size_t aligned_req = ALIGN(reqSize);
+    size_t aligned_req;
+    if(hmm_check_align(reqSize, &aligned_req)!=0) return NULL;
 
     /* if cur. block already fits */
     if (block->size >= aligned_req) {
-        return ptr;
+	hmm_split_block(block, aligned_req);        
+	return ptr;
     }
 
     /* Check if merging with an adjacent free block satisfies reqSize */
@@ -61,6 +63,7 @@ void *hmmReAlloc(void *ptr, size_t reqSize)
         } else {
             hmm_last_block = block;
         }
+	hmm_split_block(block, aligned_req);
         return ptr;
     }
 

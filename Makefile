@@ -41,6 +41,8 @@ tlpi_test: shared_lib $(TLPI_APP)
 	LD_PRELOAD=./$(SHARED_LIB) ./$(TLPI_APP) 1000 10240 1 1 999
 	LD_PRELOAD=./$(SHARED_LIB) ./$(TLPI_APP) 1000 10240 1 500 1000
 
+test: $(TEST_APP)
+
 $(TLPI_APP): tlpi/free_and_sbrk.c tlpi/get_num.c tlpi/error_functions.c | $(BUILD_DIR)
 	$(CC) -Itlpi -Wall -Wextra $^ -o $@
 
@@ -59,3 +61,5 @@ $(BUILD_DIR) $(OBJ_DIR) $(DEP_DIR) $(LIB_DIR):
 
 clean:
 	rm -rf $(BUILD_DIR)
+
+test: $(TEST_APP)

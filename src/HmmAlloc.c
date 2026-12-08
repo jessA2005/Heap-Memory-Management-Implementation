@@ -47,14 +47,14 @@ static block_header_t *find_fit(size_t req_size)
         if (curr->size >= req_size) {
             return curr;
         }
-        curr = curr->next;
+        curr = hmm_free_node(curr)->next;
     }
     return NULL;
 }
 
-static void split_block(block_header_t *block, size_t req_size)
+void hmm_split_block(block_header_t *block, size_t req_size)
 {
-    if (block->size < req_size + sizeof(block_header_t) + MIN_SPLIT_PAYLOAD) {
+    if (block->size < req_size || (block->size - req_size) < sizeof(block_header_t) + MIN_SPLIT_PAYLOAD) {
         return;
     }
 
@@ -63,20 +63,22 @@ static void split_block(block_header_t *block, size_t req_size)
 
     rem->size      = rem_size;
     rem->is_free   = 1;
-    rem->prev      = NULL;
-    rem->next      = NULL;
     rem->phys_prev = block;
-    rem->_pad      = 0; //still unsure whether to leave it or not :/
+    rem->_pad      = 0; //unnecessary
 
     block->size = req_size;
 
     block_header_t *after = hmm_next_phys(rem);
-    if (after != NULL) {
-        after->phys_prev = rem;
-    } else {
-        hmm_last_block = rem;
-    }
+    if (after != NULL && after->is_free) {
+	hmm_freelist_remove(after);
+	rem->size+=sizeof(block_header_t)+after->size;        
+	after = hmm_next_phys(rem);
 
+    } if(after!=NULL) after->phys_prev = rem; 
+
+      else {
+        hmm_last_block = rem;
+      }
     hmm_freelist_insert(rem);
 }
 
@@ -113,8 +115,6 @@ static block_header_t *expand_heap(size_t req_size)
     block_header_t *new_block = (block_header_t *)mem;
     new_block->size      = expand_bytes - sizeof(block_header_t);
     new_block->is_free   = 1;
-    new_block->prev      = NULL;
-    new_block->next      = NULL;
     new_block->phys_prev = hmm_last_block;
     new_block->_pad      = 0; //unnecessary but feels clean
 
@@ -125,8 +125,12 @@ static block_header_t *expand_heap(size_t req_size)
 
 void *HmmAlloc(size_t size)
 {
+
+
     /* Return a minimum-aligned valid block for size 0 (safe for LD_PRELOAD callers) */
-    size_t req_size = (size == 0) ? ALIGNMENT : ALIGN(size);
+    size_t req_size;
+
+    if(hmm_check_align(size, &req_size)!= 0) return NULL;
 
     block_header_t *block = find_fit(req_size);
     if (block == NULL) {
@@ -138,7 +142,7 @@ void *HmmAlloc(size_t size)
 
     hmm_freelist_remove(block);
     block->is_free = 0;
-    split_block(block, req_size);
+    hmm_split_block(block, req_size);
 
     return (void *)(block + 1);
 }

@@ -1,8 +1,8 @@
 /*
     File : HmmFree.c
-    Desc : Heap Memory Manager free function stub
+    Desc : Heap Memory Manager free
 */
-
+ 
 #define _DEFAULT_SOURCE
 #include <unistd.h>
 #include "Hmm.h"
@@ -53,23 +53,30 @@ void HmmFree(void *ptr)
     hmm_freelist_insert(block);
 
     /*  Shrink program break in SBRK_CHUNK_SIZE multiples if top block > threshold */
-    if (block == hmm_last_block && block->size >= SHRINK_THRESHOLD) {
-        if (block->phys_prev == NULL) {
+
+    if (block == hmm_last_block && block->phys_prev == NULL) {
+        
           /* Entire heap is free?  restore sbrk(0) to the exact initial break */
             size_t total_bytes = (size_t)((char *)hmm_heap_end - (char *)hmm_raw_heap_start);
             if (sbrk(-(intptr_t)total_bytes) != (void *)-1) {
-                hmm_freelist_remove(block);
+         	hmm_free_list_head = NULL; 
                 hmm_last_block     = NULL;
                 hmm_heap_start     = NULL;
                 hmm_heap_end       = NULL;
-                hmm_raw_heap_start = NULL; 
-	}
-        } else {
+                hmm_raw_heap_start = NULL;
+	/*This is for full release it doesnt contain the SHRINK_THRESHOLD restriction*/
+        	} 
+		return;
+	} 
+
+	/*This one is for partial release*/
+	if(block == hmm_last_block && block->size >= SHRINK_THRESHOLD)
+	{
             size_t release_bytes = (block->size / SBRK_CHUNK_SIZE) * SBRK_CHUNK_SIZE;
             if (release_bytes > 0 && sbrk(-(intptr_t)release_bytes) != (void *)-1) {
                 block->size -= release_bytes;
                 hmm_heap_end = (char *)hmm_heap_end - release_bytes;
             }
         }
-    }
+    
 }
